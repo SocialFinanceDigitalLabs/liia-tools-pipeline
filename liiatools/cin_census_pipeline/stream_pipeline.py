@@ -36,6 +36,8 @@ def task_cleanfile(
     :param output_config: Configuration for the output, imported as a PipelineConfig class
     :return: A class containing a DataContainer and ErrorContainer
     """
+    if logger is None:
+        logger = get_dagster_logger(__name__)
     schema, schema_path = schema
     with src_file.open("rb") as f:
         # Open & Parse file
