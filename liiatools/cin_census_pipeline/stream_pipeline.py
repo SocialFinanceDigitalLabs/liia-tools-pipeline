@@ -40,48 +40,48 @@ def task_cleanfile(
     with src_file.open("rb") as f:
         # Open & Parse file
         stream = dom_parse(f, filename=src_file.name)
-        log.info("Cin file opened and parsed, beginning processing")
+        logger.info("Cin file opened and parsed, beginning processing")
 
         # Configure stream
         stream = stream_functions.strip_text(stream)
-        log.info("Stream text stripped of whitespace")
+        logger.info("Stream text stripped of whitespace")
         stream = stream_functions.add_context(stream)
-        log.info("Stream context added")
+        logger.info("Stream context added")
         stream = stream_functions.add_schema(stream, schema=schema)
-        log.info("Stream schema added")
+        logger.info("Stream schema added")
         stream = filters.add_column_spec(stream, schema_path=schema_path)
-        log.info("Stream column specifications added")
+        logger.info("Stream column specifications added")
 
         # Clean stream
         stream = stream_functions.log_blanks(stream)
-        log.info("Stream blanks logged")
+        logger.info("Stream blanks logged")
         stream = stream_functions.conform_cell_types(stream)
-        log.info("Stream cell types conformed")
+        logger.info("Stream cell types conformed")
         stream = stream_functions.validate_elements(stream)
-        log.info("Stream elements validated")
+        logger.info("Stream elements validated")
 
         # Create dataset
         error_holder, stream = stream_functions.collect_errors(stream)
-        log.info("Stream errors collected")
+        logger.info("Stream errors collected")
         stream = stream_record.message_collector(stream)
-        log.info("Stream messages collected")
+        logger.info("Stream messages collected")
         dataset_holder, stream = stream_record.export_table(stream, output_config)
-        log.info("Stream dataset exported")
+        logger.info("Stream dataset exported")
 
         # Consume stream so we know it's been processed
         generic.consume(stream)
-        log.info("Stream consumed")
+        logger.info("Stream consumed")
 
         dataset = dataset_holder.value
         if not dataset:
-            log.info("No dataset created from file")
+            logger.info("No dataset created from file")
         errors = error_holder.value
         if not errors:
-            log.info("No errors collected from file")
+            logger.info("No errors collected from file")
 
         dataset = DataContainer(
             {k: to_dataframe_xml(v, schema_path) for k, v in dataset.items()}
         )
-        log.info("Dataset converted to DataContainer")
+        logger.info("Dataset converted to DataContainer")
 
     return ProcessResult(data=dataset, errors=errors)

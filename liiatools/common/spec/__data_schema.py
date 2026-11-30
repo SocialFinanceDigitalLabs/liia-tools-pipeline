@@ -1,13 +1,13 @@
-import logging
 import re
 from functools import cached_property
 from typing import Any, Dict, Iterable, List, Literal, Optional, Pattern
 
+from dagster import get_dagster_logger
 from pydantic import BaseModel, ConfigDict, Field
 
 from liiatools.common.matching import normalise_text
 
-log = logging.getLogger(__name__)
+log = get_dagster_logger(__name__)
 
 
 class Category(BaseModel):
@@ -152,13 +152,13 @@ class Column(BaseModel):
         return re.compile(pattern, flags)
 
     def match_category(self, value: str) -> Optional[Category]:
-        '''
+        """
         Tries three ways to match a category value to the set of values in the config
         1. Exact match of stripped, lower case value with code or name
         2. Regex using category-specific regex in schema if exists
         3. Match of normalised value against normalised code or name
         4. As 3, but also ignoring spaces left by removed punctuation (e.g. "NA" -> "N/A")
-        '''
+        """
         assert self.category, "Column is not a category"
 
         value = value.strip().lower()
@@ -177,7 +177,9 @@ class Column(BaseModel):
             relaxed = {c.code for c in self.category if c.matches_compact(value)}
         if len(relaxed) == 1:
             code = relaxed.pop()
-            log.debug("Category value '%s' matched '%s' after normalisation", value, code)
+            log.debug(
+                "Category value '%s' matched '%s' after normalisation", value, code
+            )
             return code
         return None
 

@@ -2,6 +2,7 @@ import logging
 from os.path import basename
 from typing import Optional
 
+from dagster import get_dagster_logger
 from sfdata_stream_parser.filters import generic
 
 from liiatools.common import stream_filters as stream_functions
@@ -21,7 +22,7 @@ def task_cleanfile(
     :return: A class containing a DataContainer and ErrorContainer
     """
     if logger is None:
-        logger = logging.getLogger(__name__)
+        log = get_dagster_logger(__name__)
 
     # Open & Parse file
     stream = stream_functions.tablib_parse(src_file)

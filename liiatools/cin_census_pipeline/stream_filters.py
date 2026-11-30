@@ -1,6 +1,6 @@
-import logging
 from pathlib import Path
 
+from dagster import get_dagster_logger
 from sfdata_stream_parser import events
 from sfdata_stream_parser.checks import type_check
 from sfdata_stream_parser.filters.generic import pass_event, streamfilter
@@ -12,7 +12,7 @@ from liiatools.common.stream_filters import (
     _create_regex_spec,
 )
 
-logger = logging.getLogger(__name__)
+log = get_dagster_logger(__name__)
 
 
 @streamfilter(

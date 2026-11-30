@@ -1,9 +1,11 @@
-from typing import Union, Tuple
 import logging
-import pandas as pd
-import numpy as np
-from fs.base import FS
+from typing import Tuple, Union
+
 import fs.errors as errors
+import numpy as np
+import pandas as pd
+from dagster import get_dagster_logger
+from fs.base import FS
 
 from liiatools.common.pipeline import open_file
 
@@ -590,7 +592,9 @@ def ons_transform(df: pd.DataFrame) -> pd.DataFrame:
     country_df.loc[mask_country, "AreaName"] = country_df["CountryName"]
 
     # Joining together into a single file and dropping duplicates and rows with no AreaType defined
-    expanded_df = pd.concat([ward_df, la_df, county_df, region_df, country_df]).drop_duplicates()
+    expanded_df = pd.concat(
+        [ward_df, la_df, county_df, region_df, country_df]
+    ).drop_duplicates()
     expanded_df.dropna(subset="AreaType", inplace=True)
 
     # Reset indexes and use main index as primary key
@@ -629,10 +633,12 @@ def postcode_transform(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def ofsted_transform(fs: FS, ONSArea: pd.DataFrame, log: logging.Logger=None) -> Tuple[pd.DataFrame, pd.DataFrame]:
+def ofsted_transform(
+    fs: FS, ONSArea: pd.DataFrame, log: logging.Logger = None
+) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """Creates a dimension table with all Ofsted providers and a fact table with all Ofsted inspections"""
     if log is None:
-        log = logging.getLogger(__name__)
+        log = get_dagster_logger(__name__)
 
     try:
         fs.makedir("Ofsted")
@@ -686,7 +692,11 @@ def ofsted_transform(fs: FS, ONSArea: pd.DataFrame, log: logging.Logger=None) ->
             providers_places = None
 
         # If all three files exist for the year, create an output
-        if providers_in_df is not None and closed_df is not None and providers_places is not None:
+        if (
+            providers_in_df is not None
+            and closed_df is not None
+            and providers_places is not None
+        ):
             # Merge providers_in and providesr_closed on URN to add closure info to richer providers_in record
             providers_closed = providers_in_df.merge(closed_df, on="URN", how="outer")
 
@@ -727,19 +737,25 @@ def ofsted_transform(fs: FS, ONSArea: pd.DataFrame, log: logging.Logger=None) ->
     OfstedProvider.reset_index(inplace=True, names="OfstedProviderKey")
 
     # Add nan rows: one for unmatched URNs, one for missing URNs and one for XXXXXXX (regional adoption agencies)
-    unmatched_row = pd.DataFrame([[np.nan] * len(OfstedProvider.columns)], columns=OfstedProvider.columns)
+    unmatched_row = pd.DataFrame(
+        [[np.nan] * len(OfstedProvider.columns)], columns=OfstedProvider.columns
+    )
     unmatched_row["OfstedProviderKey"] = -3
     unmatched_row["UnknownSourceFlag"] = True
     OfstedProvider = pd.concat([OfstedProvider, unmatched_row], ignore_index=True)
 
-    raa_row = pd.DataFrame([[np.nan] * len(OfstedProvider.columns)], columns=OfstedProvider.columns)
+    raa_row = pd.DataFrame(
+        [[np.nan] * len(OfstedProvider.columns)], columns=OfstedProvider.columns
+    )
     raa_row["OfstedProviderKey"] = -2
     raa_row["URN"] = "XXXXXXX"
     raa_row["ProviderType"] = "Regional Adoption Agency"
     raa_row["UnknownSourceFlag"] = True
     OfstedProvider = pd.concat([OfstedProvider, raa_row], ignore_index=True)
 
-    missing_row = pd.DataFrame([[np.nan] * len(OfstedProvider.columns)], columns=OfstedProvider.columns)
+    missing_row = pd.DataFrame(
+        [[np.nan] * len(OfstedProvider.columns)], columns=OfstedProvider.columns
+    )
     missing_row["OfstedProviderKey"] = -1
     missing_row["URN"] = "Missing"
     missing_row["UnknownSourceFlag"] = True
@@ -987,9 +1003,7 @@ def ss903_transform(
 
     # Add HomePostcodeKey
     pc_copy = Postcode.copy()[["PostcodeKey", "Sector"]]
-    Episode = Episode.merge(
-        pc_copy, left_on="HOME_POST", right_on="Sector", how="left"
-    )
+    Episode = Episode.merge(pc_copy, left_on="HOME_POST", right_on="Sector", how="left")
     Episode = Episode.rename(columns={"PostcodeKey": "HomePostcodeKey"})
 
     # Add PlacementPostcodeKey

@@ -1,6 +1,7 @@
 import logging
 from typing import Optional
 
+from dagster import get_dagster_logger
 from sfdata_stream_parser.filters import generic
 
 from liiatools.common import stream_filters as stream_functions

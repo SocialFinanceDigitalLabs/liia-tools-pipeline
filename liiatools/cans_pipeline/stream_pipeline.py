@@ -1,6 +1,7 @@
 import logging
 from typing import Optional
 
+from dagster import get_dagster_logger
 from sfdata_stream_parser.filters import generic
 
 from liiatools.cans_pipeline.stream_filters import transform_input
@@ -14,7 +15,7 @@ from liiatools.common.data import (
 from liiatools.common.spec.__data_schema import DataSchema
 from liiatools.common.stream_pipeline import to_dataframe
 
-logger = logging.getLogger(__name__)
+log = get_dagster_logger(__name__)
 
 
 def task_cleanfile(
@@ -31,7 +32,7 @@ def task_cleanfile(
     :return: A class containing a DataContainer and ErrorContainer
     """
     if logger is None:
-        logger = logging.getLogger(__name__)
+        logger = get_dagster_logger(__name__)
 
     # Collect table information for stream
     table_info = stream_functions.table_spec_from_filename(
@@ -40,7 +41,9 @@ def task_cleanfile(
 
     # Open & Parse file
     stream = transform_input(src_file, table_info)
-    stream = stream_functions.pandas_dataframe_to_stream(stream, filename=src_file.name, sheetname=table_info["sheetname"])
+    stream = stream_functions.pandas_dataframe_to_stream(
+        stream, filename=src_file.name, sheetname=table_info["sheetname"]
+    )
     logger.info("File %s opened and parsed, beginning processing", src_file.name)
 
     # Configure stream
