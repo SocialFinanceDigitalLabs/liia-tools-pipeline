@@ -1308,7 +1308,7 @@ develop = false
 type = "git"
 url = "https://github.com/SocialFinanceDigitalLabs/liia-tools-pipeline-config.git"
 reference = "HEAD"
-resolved_reference = "6721ecfd679ddc1322ff073e096779f5ecb83b33"
+resolved_reference = "4b98f6eae1a03665eb9abc728842c189ceadaee7"
 
 [[package]]
 name = "lxml"
