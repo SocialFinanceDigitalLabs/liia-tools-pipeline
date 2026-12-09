@@ -1,3 +1,4 @@
+import json
 from hashlib import sha1
 
 import fs.errors
@@ -17,6 +18,7 @@ from liiatools.common.checks import check_la
 from liiatools_pipeline.jobs.common_la import clean
 from liiatools_pipeline.jobs.common_org import reports
 from liiatools_pipeline.ops.common_config import CleanConfig
+from liiatools_pipeline.ops.file_state import get_file_state, load_retention_deletions
 
 
 def open_fs_location(folder_location, directory_str, dataset, context):
@@ -103,9 +105,9 @@ def find_previous_matching_run_key(
     match_fn,
     context,
 ):
-    '''
+    """
     Return the run key from the most recent SUCCESS that satisfies the provided match function
-    '''
+    """
     for run in run_records:
         try:
             if match_fn(run):
@@ -118,13 +120,33 @@ def find_previous_matching_run_key(
                 return previous_run_key
 
         except KeyError as e:
-            context.log.error(
-                f"Error while evaluating previous run match: {e}"
-            )
+            context.log.error(f"Error while evaluating previous run match: {e}")
 
-    context.log.info(
-        "No previous successful run found"
+    context.log.info("No previous successful run found")
+    return None
+
+
+def find_previous_successful_run(instance, partition_key):
+    run_records = instance.get_run_records(
+        filters=RunsFilter(
+            job_name=clean.name,
+            statuses=[DagsterRunStatus.SUCCESS],
+            tags={"partition_key": partition_key},
+        ),
+        order_by="update_timestamp",
+        ascending=False,
+        limit=1000,
     )
+
+    for record in run_records:
+        run = record.dagster_run
+
+        if (
+            run.tags.get("manual_trigger") != "true"
+            and run.tags.get("input_file_state") is not None
+        ):
+            return run
+
     return None
 
 
@@ -149,7 +171,7 @@ def clean_schedule(context):
                 DagsterRunStatus.STARTED,
                 DagsterRunStatus.QUEUED,
                 DagsterRunStatus.NOT_STARTED,
-                ],
+            ],
         ),
         order_by="update_timestamp",
         ascending=False,
@@ -164,14 +186,9 @@ def clean_schedule(context):
 
     for dataset in allowed_datasets:
         context.log.info("Analysing folder contents")
-        directory_contents = input_directory_walker(
-            folder_location,
-            context,
-            dataset
-        )
+        directory_contents = input_directory_walker(folder_location, context, dataset)
 
         for la_path, files in directory_contents.items():
-
             try:
                 la = check_la(la_path)
             except ValueError:
@@ -186,12 +203,45 @@ def clean_schedule(context):
                 f"{la_path.split('-')[-1]} folder"
             )
 
+            partition_key = f"{la}_{dataset}"
+            dataset_folder = f"{folder_location}/{la_path}/{dataset}"
+
+            # Get current files
+            current_files = get_file_state(dataset_folder, files)
+
+            # Find previous successful clean run
+            previous_run = find_previous_successful_run(
+                context.instance,
+                partition_key,
+            )
+
+            if previous_run is None:
+                previous_files = {}
+            else:
+                # Get files recorded when the previous run started
+                original_state = json.loads(previous_run.tags["input_file_state"])
+
+                # Get files deleted by retention
+                retention_deleted = load_retention_deletions(
+                    context.instance,
+                    previous_run.run_id,
+                )
+
+                # Exclude retention-deleted files
+                previous_files = {
+                    filename: modified
+                    for filename, modified in original_state.items()
+                    if filename not in retention_deleted
+                }
+
+            # Compare file states
+            has_changes = current_files != previous_files
+
             state_hash = generate_run_key(
                 f"{folder_location}/{la_path}/{dataset}",
                 files,
             )
 
-            partition_key = f"{la}_{dataset}"
             run_key = f"{partition_key}:{state_hash}"
 
             context.log.info(
@@ -202,8 +252,14 @@ def clean_schedule(context):
             previous_run_key = find_previous_matching_run_key(
                 run_records_without_manual_trigger,
                 lambda run: (
-                    run.dagster_run.run_config["ops"]["create_session_folder"]["config"]["input_la_code"] == la
-                    and run.dagster_run.run_config["ops"]["create_session_folder"]["config"]["dataset"] == dataset
+                    run.dagster_run.run_config["ops"]["create_session_folder"][
+                        "config"
+                    ]["input_la_code"]
+                    == la
+                    and run.dagster_run.run_config["ops"]["create_session_folder"][
+                        "config"
+                    ]["dataset"]
+                    == dataset
                 ),
                 context,
             )
@@ -215,7 +271,7 @@ def clean_schedule(context):
                 dataset=dataset,
             )
 
-            if previous_run_key != run_key:
+            if previous_run_key != run_key and has_changes:
                 context.log.info(
                     f"State change detected for "
                     f"{la_path.split('-')[-1]} {dataset} folder "
@@ -225,7 +281,11 @@ def clean_schedule(context):
 
                 yield RunRequest(
                     run_key=run_key,
-                    tags={"dataset": dataset},
+                    tags={
+                        "dataset": dataset,
+                        "partition_key": partition_key,
+                        "input_file_state": json.dumps(current_files),
+                    },
                     run_config=RunConfig(
                         ops={
                             "create_session_folder": clean_config,
@@ -234,6 +294,7 @@ def clean_schedule(context):
                         }
                     ),
                 )
+
             else:
                 context.log.info(
                     f"No state change detected for "
@@ -262,7 +323,7 @@ def reports_schedule(context):
                 DagsterRunStatus.STARTED,
                 DagsterRunStatus.QUEUED,
                 DagsterRunStatus.NOT_STARTED,
-                ],
+            ],
         ),
         order_by="update_timestamp",
         ascending=False,
@@ -275,7 +336,8 @@ def reports_schedule(context):
         files = concat_directory_walker(
             folder_location,
             context,
-            dataset,)
+            dataset,
+        )
 
         if files is not None:
             context.log.info(f"Generating Run Key for {dataset} files")
@@ -286,13 +348,15 @@ def reports_schedule(context):
 
             run_key = f"{dataset}:{state_hash}"
 
-            context.log.info(
-                f"Run Key: {run_key} generated for {dataset} files")
+            context.log.info(f"Run Key: {run_key} generated for {dataset} files")
 
             previous_run_key = find_previous_matching_run_key(
                 run_records,
                 lambda run: (
-                    run.dagster_run.run_config["ops"]["create_org_session_folder"]["config"]["dataset"] == dataset
+                    run.dagster_run.run_config["ops"]["create_org_session_folder"][
+                        "config"
+                    ]["dataset"]
+                    == dataset
                 ),
                 context,
             )

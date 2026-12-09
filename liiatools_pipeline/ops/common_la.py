@@ -1,8 +1,9 @@
-from os.path import basename
+from os.path import basename, relpath
 from typing import List, Tuple
 
 import fs.errors
-from dagster import In, Out, get_dagster_logger, op
+from dagster import AssetObservation, In, Out, get_dagster_logger, op
+from decouple import config as env_config
 from fs import open_fs
 from fs.base import FS
 
@@ -101,6 +102,7 @@ def open_current(config: CleanConfig) -> DataframeArchive:
     },
 )
 def process_files(
+    context,
     session_folder: FS,
     incoming_files: List[FileLocator],
     current: DataframeArchive,
@@ -165,6 +167,29 @@ def process_files(
                         uuid=uuid,
                     )
                 )
+                # Delete files that are not in retention period
+                input_location = env_config("INPUT_LOCATION", cast=str)
+                incoming_folder = open_fs(input_location)
+                incoming_file_path = relpath(file_locator.name, input_location)
+
+                log.info(f"About to remove: {file_locator.name}")
+
+                # check if other file types are allowed
+                pl.remove_files(
+                    r".*\.(csv|xlsx|xml)$", [incoming_file_path], incoming_folder
+                )
+
+                if not incoming_folder.exists(incoming_file_path):
+                    context.log_event(
+                        AssetObservation(
+                            asset_key="retention_deleted_file",
+                            metadata={
+                                "filename": basename(incoming_file_path),
+                            },
+                        )
+                    )
+                log.info(f"Removed {basename(file_locator.name)} from incoming folder")
+
                 continue
             log.info(
                 f"Year in {la_name} {basename(str(file_locator.name))} is within retention period"
