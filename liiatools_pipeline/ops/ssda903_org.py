@@ -10,9 +10,9 @@ from pandas.tseries.offsets import MonthEnd
 from liiatools.cans_pipeline.spec import load_summary_sheet_column_order
 from liiatools.common import pipeline as pl
 from liiatools.common.constants import (
-    SessionNamesPanChildJoins,
-    SessionNamesPanCommissioningJoins,
-    SessionNamesPanSufficiencyJoins,
+    SessionNamesCDMChildJoins,
+    SessionNamesCDMCommissioningJoins,
+    SessionNamesCDMSufficiencyJoins,
     SessionNamesSufficiency,
 )
 from liiatools.common.data import DataContainer
@@ -179,13 +179,13 @@ def create_dim_fact_tables(
 def create_cdm_sufficiency_join_session_folder(config: CdmConfig) -> FS:
     log.info("Creating session folder...")
     session_folder, session_id = pl.create_session_folder(
-        workspace_folder(), SessionNamesPanSufficiencyJoins
+        workspace_folder(), SessionNamesCDMSufficiencyJoins
     )
 
     allowed_datasets = env_config("ALLOWED_DATASETS").split(",")
 
     log.info("Opening incoming folder...")
-    session_folder = session_folder.opendir(SessionNamesPanSufficiencyJoins.INCOMING_FOLDER)
+    session_folder = session_folder.opendir(SessionNamesCDMSufficiencyJoins.INCOMING_FOLDER)
 
     if "ssda903" in config.datasets:
         ssda903_reports_folder = opendir_location(workspace_folder(), "current/ssda903/CDM")
@@ -432,13 +432,13 @@ def joins_cdm_sufficiency(
 def create_cdm_commissioning_join_session_folder(config: CdmConfig) -> FS:
     log.info("Creating session folder...")
     session_folder, session_id = pl.create_session_folder(
-        workspace_folder(), SessionNamesPanCommissioningJoins
+        workspace_folder(), SessionNamesCDMCommissioningJoins
     )
 
     allowed_datasets = env_config("ALLOWED_DATASETS").split(",")
 
     log.info("Opening incoming folder...")
-    session_folder = session_folder.opendir(SessionNamesPanCommissioningJoins.INCOMING_FOLDER)
+    session_folder = session_folder.opendir(SessionNamesCDMCommissioningJoins.INCOMING_FOLDER)
 
     if "ssda903" in config.datasets:
         ssda903_reports_folder = opendir_location(workspace_folder(), "current/ssda903/CDM")
@@ -592,13 +592,13 @@ def joins_cdm_commissioning(
 def create_cdm_child_join_session_folder(config: CdmConfig) -> FS:
     log.info("Creating session folder...")
     session_folder, session_id = pl.create_session_folder(
-        workspace_folder(), SessionNamesPanChildJoins
+        workspace_folder(), SessionNamesCDMChildJoins
     )
 
     allowed_datasets = env_config("ALLOWED_DATASETS").split(",")
 
     log.info("Opening incoming folder...")
-    session_folder = session_folder.opendir(SessionNamesPanChildJoins.INCOMING_FOLDER)
+    session_folder = session_folder.opendir(SessionNamesCDMChildJoins.INCOMING_FOLDER)
 
     if "ssda903" in config.datasets:
         ssda903_reports_folder = opendir_location(workspace_folder(), "current/ssda903/CDM")
