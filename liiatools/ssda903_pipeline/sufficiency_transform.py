@@ -1,4 +1,3 @@
-import logging
 from typing import Tuple, Union
 
 import fs.errors as errors
@@ -634,7 +633,7 @@ def postcode_transform(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def ofsted_transform(
-    fs: FS, ONSArea: pd.DataFrame, log: logging.Logger = None
+    fs: FS, ONSArea: pd.DataFrame, log=None
 ) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """Creates a dimension table with all Ofsted providers and a fact table with all Ofsted inspections"""
     if log is None:

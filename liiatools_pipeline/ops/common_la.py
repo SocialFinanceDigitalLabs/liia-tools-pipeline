@@ -294,11 +294,11 @@ def process_files(
             try:
                 cleanfile_result = (
                     globals()[f"task_cleanfile_{config.dataset}"](
-                        file_locator, schema, output_config, logger=log
+                        file_locator, schema, output_config, log=log
                     )
                     if config.dataset in ["cin", "cans"]
                     else globals()[f"task_cleanfile_{config.dataset}"](
-                        file_locator, schema, logger=log
+                        file_locator, schema, log=log
                     )
                 )
             except StreamError as e:
