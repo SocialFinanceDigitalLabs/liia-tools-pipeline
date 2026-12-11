@@ -1,9 +1,8 @@
-import logging
-
 import requests
+from dagster import get_dagster_logger
 from fs import open_fs
 
-logger = logging.getLogger()
+log = get_dagster_logger()
 
 
 def retrieve_dataset(uri, location):
@@ -19,7 +18,7 @@ def get_dataset(uri):
     if response.status_code == 200:
         return {"response": response, "filename": filename}
     else:
-        logger.exception("External request did not complete successfully")
+        log.error("External request did not complete successfully")
 
 
 def write_dataset(filename, response, location):
@@ -32,5 +31,5 @@ def write_dataset(filename, response, location):
             home_fs.close()
             return "success"
     except:
-        logger.exception("Error writing file")
+        log.error("Error writing file", exc_info=True)
         return "error"

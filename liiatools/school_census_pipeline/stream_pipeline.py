@@ -1,6 +1,7 @@
 import logging
 from typing import Optional
 
+from dagster import get_dagster_logger
 from sfdata_stream_parser.filters import generic
 
 from liiatools.common import stream_filters as stream_functions
@@ -10,8 +11,8 @@ from liiatools.common.stream_pipeline import to_dataframe
 
 
 def task_cleanfile(
-        src_file: FileLocator, schema: DataSchema, logger: Optional[logging.Logger] = None
-    ) -> ProcessResult:
+    src_file: FileLocator, schema: DataSchema, logger: Optional[logging.Logger] = None
+) -> ProcessResult:
     """
     Clean input School Census csv files according to schema and output clean data and errors
     :param src_file: The pointer to a file in a virtual filesystem

@@ -1,8 +1,8 @@
-import logging
 from datetime import datetime
 from typing import Callable, Dict, Optional
 
 import pandas as pd
+from dagster import get_dagster_logger
 
 from liiatools.common.checks import check_la_signature
 from liiatools.common.data import (
@@ -16,7 +16,7 @@ from liiatools.common.data import (
 
 from ._transform_functions import degrade_functions, enrich_functions
 
-logger = logging.getLogger(__name__)
+log = get_dagster_logger(__name__)
 
 
 def _transform(
@@ -44,7 +44,9 @@ def _transform(
                     elif transform_name == "distance_between_postcodes":
                         postcodes = getattr(column_config, additional_property)
                         mapping_function = functions[transform_name]
-                        data = mapping_function(data, postcodes[0], postcodes[1], column_config.id)
+                        data = mapping_function(
+                            data, postcodes[0], postcodes[1], column_config.id
+                        )
                     elif transform_name == "hash_sha256":
                         data[column_config.id] = data.apply(
                             lambda row: functions[transform_name](
@@ -76,9 +78,11 @@ def _transform(
                     mapping_function = functions[transform_name]
                     data = mapping_function(data, mapping_field, column_config.id)
                 elif transform_name == "distance_between_postcodes":
-                        postcodes = getattr(column_config, additional_property)
-                        mapping_function = functions[transform_name]
-                        data = mapping_function(data, postcodes[0], postcodes[1], column_config.id)
+                    postcodes = getattr(column_config, additional_property)
+                    mapping_function = functions[transform_name]
+                    data = mapping_function(
+                        data, postcodes[0], postcodes[1], column_config.id
+                    )
                 elif transform_name == "hash_sha256":
                     data[column_config.id] = data.apply(
                         lambda row: functions[transform_name](
@@ -156,7 +160,7 @@ def data_transforms(
                     )
     except Exception as e:
         # As this step is crucial for ensure privacy, if we have any errors we should fail and return no data for this dataset.
-        logger.exception(f"Error in {property} transform")
+        log.error(f"Error in {property} transform", exc_info=True)
         data = DataContainer()
         errors.append(dict(type="TransformError", message=str(e)))
 
@@ -185,7 +189,14 @@ def degrade_data(
     if metadata is None:
         metadata = {}
 
-    return data_transforms(data, config, metadata, "degrade", degrade_functions, secret_key=sha256_secret_key)
+    return data_transforms(
+        data,
+        config,
+        metadata,
+        "degrade",
+        degrade_functions,
+        secret_key=sha256_secret_key,
+    )
 
 
 def prepare_export(

@@ -1,4 +1,3 @@
-import logging
 import re
 import xml.etree.ElementTree as ET
 from io import BytesIO, StringIO
@@ -9,6 +8,7 @@ import numpy as np
 import pandas as pd
 import tablib
 import xmlschema
+from dagster import get_dagster_logger
 from sfdata_stream_parser import collectors, events
 from sfdata_stream_parser.checks import type_check
 from sfdata_stream_parser.filters.generic import (
@@ -32,7 +32,7 @@ from liiatools.common.stream_errors import EventErrors, StreamError
 
 from .spec.__data_schema import Category, Column, DataSchema, Numeric
 
-logger = logging.getLogger(__name__)
+log = get_dagster_logger(__name__)
 
 
 def _import_set_workaround(data):
@@ -63,7 +63,7 @@ def tablib_parse(source: FileLocator, table_info: Optional[Dict] = None):
 
     try:
         databook = import_book(data)
-        logger.debug(
+        log.debug(
             "Opened %s as a book with the following sheets: %s",
             filename,
             [s.title for s in databook.sheets()],
@@ -73,7 +73,7 @@ def tablib_parse(source: FileLocator, table_info: Optional[Dict] = None):
         else:
             return tablib_to_stream(databook, filename=filename)
     except Exception as e:
-        logger.debug("Failed to open %s as a book", filename, exc_info=e)
+        log.debug("Failed to open %s as a book", filename, exc_info=e)
         pass
 
     if isinstance(data, BytesIO):
@@ -82,10 +82,10 @@ def tablib_parse(source: FileLocator, table_info: Optional[Dict] = None):
 
     try:
         dataset = _import_set_workaround(data)
-        logger.debug("Opened %s as a sheet", filename)
+        log.debug("Opened %s as a sheet", filename)
         return tablib_to_stream(dataset, filename=filename)
     except Exception as e:
-        logger.debug("Failed to open %s as a sheet", filename)
+        log.debug("Failed to open %s as a sheet", filename)
         pass
 
     raise StreamError(f"Could not parse as a tabular format")
@@ -152,7 +152,7 @@ def tablib_to_stream(
     :return: List of event objects containing filename, header and cell information
     """
     if isinstance(data, tablib.Dataset):
-        logger.debug("Export %s as a single sheet", type(data).__name__)
+        log.debug("Export %s as a single sheet", type(data).__name__)
         yield from _tablib_dataset_to_stream(data, filename=filename)
 
     elif isinstance(data, tablib.Databook):
@@ -766,11 +766,11 @@ def convert_column_header_to_match(event, schema: DataSchema):
             if DataSchema.match_column_name(event.header, c, relaxed=True)
         ]
         if len(relaxed) == 1:
-            logger.debug(
+            log.debug(
                 'Header="%s" matched "%s" after normalisation', event.header, relaxed[0]
             )
             return event.from_event(event, header=relaxed[0])
-        logger.debug(
+        log.debug(
             'No match found for cell with header="%s" and table_name="%s"',
             event.header,
             event.table_name,

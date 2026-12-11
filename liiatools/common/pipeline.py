@@ -1,5 +1,4 @@
 import hashlib
-import logging
 import re
 import uuid
 from datetime import datetime
@@ -11,16 +10,24 @@ import chardet
 import numpy as np
 import pandas as pd
 import yaml
+from dagster import get_dagster_logger
 from fs.base import FS
 from fs.info import Info
 from fs.move import copy_file
 
-from liiatools.common.checks import check_la, check_month, check_year, check_term, check_school_type, check_identifier
+from liiatools.common.checks import (
+    check_identifier,
+    check_la,
+    check_month,
+    check_school_type,
+    check_term,
+    check_year,
+)
 from liiatools.common.constants import ProcessNames, SessionNames
 
 from .data import FileLocator
 
-logger = logging.getLogger(__name__)
+log = get_dagster_logger(__name__)
 
 
 def _get_timestamp():
@@ -74,11 +81,11 @@ def create_session_folder(destination_fs: FS, session_names) -> Tuple[FS, str]:
             f"{ProcessNames.SESSIONS_FOLDER}/{session_id}"
         )
     except Exception as err:
-        logger.error(
+        log.error(
             f"Can't create session folder {ProcessNames.SESSIONS_FOLDER} using {session_id}"
         )
     for folder in session_names:
-        logger.info(f"Creating session name folder: {folder}")
+        log.info(f"Creating session name folder: {folder}")
         session_folder.makedirs(folder)
     return session_folder, session_id
 
@@ -102,7 +109,7 @@ def move_files_for_processing(
                     _move_incoming_file(source_fs, destination_fs, file_path, file_info)
                 )
             except Exception as e:
-                logger.error(f"Error moving file {file_path} to session folder")
+                log.error(f"Error moving file {file_path} to session folder")
                 if continue_on_error:
                     pass
                 else:
@@ -130,13 +137,11 @@ def move_files_for_sharing(
                     dest_path = file_path.split("/")[-1]
                     copy_file(source_fs, file_path, destination_fs, dest_path)
                 else:
-                    table_id = re.search(
-                        r"([a-zA-Z0-9_]+?)\.", file_path
-                    )
+                    table_id = re.search(r"([a-zA-Z0-9_]+?)\.", file_path)
                     if table_id:
                         full_match = table_id.group(1)
                         parts = full_match.split("_")
-                        
+
                         # Try matching from right to left, progressively building longer strings
                         matched = False
                         for i in range(len(parts) - 1, -1, -1):
@@ -144,12 +149,12 @@ def move_files_for_sharing(
                             if candidate in required_table_id:
                                 matched = True
                                 break
-                        
+
                         if matched:
                             dest_path = file_path.split("/")[-1]
                             copy_file(source_fs, file_path, destination_fs, dest_path)
             except Exception as e:
-                logger.error(f"Error moving file {file_path} to destination folder")
+                log.error(f"Error moving file {file_path} to destination folder")
                 if continue_on_error:
                     pass
                 else:
@@ -170,7 +175,7 @@ def move_error_report(
                 dest_path = file_path.split("/")[-1]
                 copy_file(source_fs, file_path, destination_fs, dest_path)
             except Exception as e:
-                logger.error(f"Error moving file {file_path} to destination folder")
+                log.error(f"Error moving file {file_path} to destination folder")
                 if continue_on_error:
                     pass
                 else:
@@ -299,6 +304,7 @@ def discover_school_type(file_locator: FileLocator) -> str:
         return check_school_type(file_name)
     except ValueError:
         return None
+
 
 def discover_identifier(file_locator: FileLocator) -> str:
     """

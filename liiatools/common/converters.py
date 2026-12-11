@@ -3,16 +3,16 @@
 All the functions follow a similar format. They take a value, check that it is in the right format, and return the
 value as the correct type / with correct format if it is.
 """
-import logging
 import math
 import re
 from datetime import date, datetime
 
 import pandas as pd
+from dagster import get_dagster_logger
 
 from .spec.__data_schema import Column
 
-log = logging.getLogger(__name__)
+log = get_dagster_logger(__name__)
 
 POSTCODE_PATTERN = re.compile(r"^([A-Z]+\d\d?[A-Z]?)\s*(\d+)([A-Z]{2})$")
 
@@ -157,7 +157,11 @@ def to_numeric(
             raise ValueError(f"Invalid age: {value}") from e
 
     try:
-        value = NUMERIC_STRIP_PATTERN.sub("", value).strip() if isinstance(value, str) else value
+        value = (
+            NUMERIC_STRIP_PATTERN.sub("", value).strip()
+            if isinstance(value, str)
+            else value
+        )
         value = float(value)
         if _type == "float":
             value = round(value, decimal_places) if decimal_places else value
