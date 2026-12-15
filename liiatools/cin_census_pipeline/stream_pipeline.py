@@ -1,4 +1,3 @@
-import logging
 from pathlib import Path
 from typing import Optional
 
@@ -19,23 +18,23 @@ from liiatools.common.stream_pipeline import to_dataframe_xml
 
 from . import stream_filters as filters
 
-log = get_dagster_logger(__name__)
-
 
 def task_cleanfile(
     src_file: FileLocator,
     schema: (XMLSchema, Path),
     output_config: PipelineConfig,
-    logger: Optional[logging.Logger] = None,
+    log=None,
 ) -> ProcessResult:
     """
     Clean input cin census xml files according to schema and output clean data and errors
     :param src_file: The pointer to a file in a virtual filesystem
     :param schema: The data schema, and Path to the data schema
-    :param logger: Optional logger to log messages
+    :param log: Optional logger to log messages
     :param output_config: Configuration for the output, imported as a PipelineConfig class
     :return: A class containing a DataContainer and ErrorContainer
     """
+    if log is None:
+        log = get_dagster_logger(__name__)
     schema, schema_path = schema
     with src_file.open("rb") as f:
         # Open & Parse file

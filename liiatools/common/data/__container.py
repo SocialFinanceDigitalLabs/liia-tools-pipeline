@@ -1,15 +1,15 @@
-import logging
-import io
 import csv
+import io
 from dataclasses import dataclass
 from typing import Any, Dict, List
 
 import pandas as pd
+from dagster import get_dagster_logger
 from fs.base import FS
 from tablib import Databook, Dataset, import_set
 from tablib.formats import registry as tablib_registry
 
-logger = logging.getLogger(__name__)
+log = get_dagster_logger(__name__)
 
 
 class DataContainer(Dict[str, pd.DataFrame]):
@@ -40,7 +40,7 @@ class DataContainer(Dict[str, pd.DataFrame]):
         If the format supports multiple sheets (e.g. xlsx), then each table will be exported to a separate sheet in the same file,
         otherwise each table will be exported to a separate file.
         """
-        logger.debug("Exporting data to %s", basename)
+        log.debug("Exporting data to %s", basename)
         if format == "parquet":
             return self._export_parquet(fs, basename)
 
@@ -55,8 +55,10 @@ class DataContainer(Dict[str, pd.DataFrame]):
             for table_name in self:
                 dataset = self.to_dataset(table_name)
 
-                if max_file_size_mb and format=="csv":
-                    self._export_csv_chunked(fs, basename, table_name, dataset, max_file_size_mb)
+                if max_file_size_mb and format == "csv":
+                    self._export_csv_chunked(
+                        fs, basename, table_name, dataset, max_file_size_mb
+                    )
                 else:
                     data = dataset.export(format)
                     self._write(fs, f"{basename}{table_name}.{fmt_ext}", data)
@@ -75,7 +77,6 @@ class DataContainer(Dict[str, pd.DataFrame]):
             f.write(data)
 
     def _export_csv_chunked(self, fs, basename, table_name, dataset, max_file_size_mb):
-
         max_bytes = max_file_size_mb * 1024 * 1024
 
         part = 1

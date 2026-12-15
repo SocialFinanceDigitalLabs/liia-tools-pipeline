@@ -1,16 +1,16 @@
 import importlib.resources
-import logging
 from functools import lru_cache
 from pathlib import Path
 
 import xmlschema
 import yaml
+from dagster import get_dagster_logger
 from pydantic_yaml import parse_yaml_file_as
 
 from liiatools.common.data import PipelineConfig
 from liiatools.common.spec import load_region_env
 
-logger = logging.getLogger(__name__)
+log = get_dagster_logger(__name__)
 
 SCHEMA_DIR = Path(__file__).parent
 
@@ -25,9 +25,9 @@ def load_pipeline_config():
         ) as f:
             return parse_yaml_file_as(PipelineConfig, f)
     except ModuleNotFoundError:
-        logger.info(f"Configuration region '{region_config}' not found.")
+        log.info(f"Configuration region '{region_config}' not found.")
     except FileNotFoundError:
-        logger.info(
+        log.info(
             f"Configuration file 'cin_census_pipeline.json' not found in '{region_config}'."
         )
 

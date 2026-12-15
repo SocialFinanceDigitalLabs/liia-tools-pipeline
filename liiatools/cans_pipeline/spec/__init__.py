@@ -1,8 +1,8 @@
 import importlib.resources
-import logging
 from functools import lru_cache
 from pathlib import Path
 
+from dagster import get_dagster_logger
 from pydantic_yaml import parse_yaml_file_as
 from ruamel.yaml import YAML
 
@@ -15,7 +15,7 @@ from liiatools.common.spec.__data_schema import DataSchema
 
 __ALL__ = ["load_schema", "DataSchema", "Category", "Column"]
 
-logger = logging.getLogger(__name__)
+log = get_dagster_logger(__name__)
 
 SCHEMA_DIR = Path(__file__).parent
 
@@ -34,9 +34,9 @@ def load_pipeline_config():
         ) as f:
             return parse_yaml_file_as(PipelineConfig, f)
     except ModuleNotFoundError:
-        logger.info(f"Configuration region '{region_config}' not found.")
+        log.info(f"Configuration region '{region_config}' not found.")
     except FileNotFoundError:
-        logger.info(
+        log.info(
             f"Configuration file 'cans_pipeline.json' not found in '{region_config}'."
         )
 

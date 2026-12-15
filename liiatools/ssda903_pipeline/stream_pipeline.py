@@ -1,6 +1,6 @@
-import logging
 from typing import Optional
 
+from dagster import get_dagster_logger
 from sfdata_stream_parser.filters import generic
 
 from liiatools.common import stream_filters as stream_functions
@@ -10,15 +10,18 @@ from liiatools.common.stream_pipeline import to_dataframe
 
 
 def task_cleanfile(
-    src_file: FileLocator, schema: DataSchema, logger: Optional[logging.Logger] = None
+    src_file: FileLocator, schema: DataSchema, log=None
 ) -> ProcessResult:
     """
     Clean input ssda903 csv files according to schema and output clean data and errors
     :param src_file: The pointer to a file in a virtual filesystem
     :param schema: The data schema in a DataSchema class
-    :param logger: Optional logger to log messages
+    :param log: Optional logger to log messages
     :return: A class containing a DataContainer and ErrorContainer
     """
+    if log is None:
+        log = get_dagster_logger(__name__)
+
     # Open & Parse file
     stream = stream_functions.tablib_parse(src_file)
 

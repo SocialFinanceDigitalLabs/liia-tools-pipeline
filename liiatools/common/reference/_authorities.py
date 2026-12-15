@@ -1,10 +1,10 @@
 import importlib.resources
-import logging
 
 import yaml
+from dagster import get_dagster_logger
 from decouple import config as env_config
 
-logger = logging.getLogger(__name__)
+log = get_dagster_logger(__name__)
 
 region_config = env_config("REGION_CONFIG", cast=str)
 
@@ -17,9 +17,9 @@ class LACodeLookup:
             ) as FILE:
                 self.__mappings = yaml.safe_load(FILE)
         except ModuleNotFoundError:
-            logger.info(f"Configuration region '{region_config}' not found.")
+            log.info(f"Configuration region '{region_config}' not found.")
         except FileNotFoundError:
-            logger.info(
+            log.info(
                 f"Configuration file '_authorities.yml' not found in '{region_config}'."
             )
 
