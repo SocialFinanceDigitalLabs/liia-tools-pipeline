@@ -14,7 +14,7 @@ from fs import open_fs
 from fs.walk import Walker
 
 from liiatools.common.checks import check_la
-from liiatools_pipeline.jobs.common_la import clean
+from liiatools_pipeline.jobs.common_la import clean, retention_deletion
 from liiatools_pipeline.jobs.common_org import reports
 from liiatools_pipeline.ops.common_config import CleanConfig
 
@@ -103,9 +103,9 @@ def find_previous_matching_run_key(
     match_fn,
     context,
 ):
-    '''
+    """
     Return the run key from the most recent SUCCESS that satisfies the provided match function
-    '''
+    """
     for run in run_records:
         try:
             if match_fn(run):
@@ -118,13 +118,9 @@ def find_previous_matching_run_key(
                 return previous_run_key
 
         except KeyError as e:
-            context.log.error(
-                f"Error while evaluating previous run match: {e}"
-            )
+            context.log.error(f"Error while evaluating previous run match: {e}")
 
-    context.log.info(
-        "No previous successful run found"
-    )
+    context.log.info("No previous successful run found")
     return None
 
 
@@ -149,7 +145,7 @@ def clean_schedule(context):
                 DagsterRunStatus.STARTED,
                 DagsterRunStatus.QUEUED,
                 DagsterRunStatus.NOT_STARTED,
-                ],
+            ],
         ),
         order_by="update_timestamp",
         ascending=False,
@@ -164,14 +160,9 @@ def clean_schedule(context):
 
     for dataset in allowed_datasets:
         context.log.info("Analysing folder contents")
-        directory_contents = input_directory_walker(
-            folder_location,
-            context,
-            dataset
-        )
+        directory_contents = input_directory_walker(folder_location, context, dataset)
 
         for la_path, files in directory_contents.items():
-
             try:
                 la = check_la(la_path)
             except ValueError:
@@ -202,8 +193,14 @@ def clean_schedule(context):
             previous_run_key = find_previous_matching_run_key(
                 run_records_without_manual_trigger,
                 lambda run: (
-                    run.dagster_run.run_config["ops"]["create_session_folder"]["config"]["input_la_code"] == la
-                    and run.dagster_run.run_config["ops"]["create_session_folder"]["config"]["dataset"] == dataset
+                    run.dagster_run.run_config["ops"]["create_session_folder"][
+                        "config"
+                    ]["input_la_code"]
+                    == la
+                    and run.dagster_run.run_config["ops"]["create_session_folder"][
+                        "config"
+                    ]["dataset"]
+                    == dataset
                 ),
                 context,
             )
@@ -262,7 +259,7 @@ def reports_schedule(context):
                 DagsterRunStatus.STARTED,
                 DagsterRunStatus.QUEUED,
                 DagsterRunStatus.NOT_STARTED,
-                ],
+            ],
         ),
         order_by="update_timestamp",
         ascending=False,
@@ -275,7 +272,8 @@ def reports_schedule(context):
         files = concat_directory_walker(
             folder_location,
             context,
-            dataset,)
+            dataset,
+        )
 
         if files is not None:
             context.log.info(f"Generating Run Key for {dataset} files")
@@ -286,13 +284,15 @@ def reports_schedule(context):
 
             run_key = f"{dataset}:{state_hash}"
 
-            context.log.info(
-                f"Run Key: {run_key} generated for {dataset} files")
+            context.log.info(f"Run Key: {run_key} generated for {dataset} files")
 
             previous_run_key = find_previous_matching_run_key(
                 run_records,
                 lambda run: (
-                    run.dagster_run.run_config["ops"]["create_org_session_folder"]["config"]["dataset"] == dataset
+                    run.dagster_run.run_config["ops"]["create_org_session_folder"][
+                        "config"
+                    ]["dataset"]
+                    == dataset
                 ),
                 context,
             )
@@ -319,3 +319,54 @@ def reports_schedule(context):
                 )
             else:
                 context.log.info(f"No state change found for {dataset}, skipping run")
+
+
+@schedule(
+    job=retention_deletion,
+    cron_schedule=env_config("RETENTION_SCHEDULE"),
+    description="Monitors specified location for data files according to the RETENTION_SCHEDULE environment variable",
+    default_status=DefaultScheduleStatus.RUNNING,
+)
+def retention_schedule(context):
+    folder_location = env_config("INPUT_LOCATION")
+    allowed_datasets = env_config("ALLOWED_DATASETS").split(",")
+
+    for dataset in allowed_datasets:
+        context.log.info("Analysing folder contents")
+        directory_contents = input_directory_walker(folder_location, context, dataset)
+
+        for la_path, files in directory_contents.items():
+            try:
+                la = check_la(la_path)
+            except ValueError:
+                context.log.error(
+                    f"LA code not found in the directory path: "
+                    f"{folder_location}/{la_path.split('-')[-1]}/{dataset}"
+                )
+                continue
+
+            state_hash = generate_run_key(
+                f"{folder_location}/{la_path}/{dataset}",
+                files,
+            )
+
+            partition_key = f"{la}_{dataset}"
+            run_key = f"{partition_key}:{state_hash}"
+
+            clean_config = CleanConfig(
+                dataset_folder=f"{folder_location}/{la_path}/{dataset}",
+                la_folder=f"{folder_location}/{la_path}",
+                input_la_code=la,
+                dataset=dataset,
+            )
+            context.log.info(f"Retention dataset folder: {clean_config.dataset_folder}")
+            yield RunRequest(
+                run_key=run_key,
+                tags={"dataset": dataset, "la": la},
+                run_config=RunConfig(
+                    ops={
+                        "create_session_folder": clean_config,
+                        "delete_old_files": clean_config,
+                    }
+                ),
+            )

@@ -41,6 +41,7 @@ from liiatools_pipeline.sensors.job_success_sensor import (
     move_concat_sensor,
     move_current_org_sensor,
     move_error_reports_sensor,
+    move_retention_reports_sensor,
     pnw_census_joins_sensor,
     sc_cross_reports_sensor,
     sc_region_reports_sensor,
@@ -87,6 +88,7 @@ def sync():
     ]
     sensors = [
         move_error_reports_sensor,
+        move_retention_reports_sensor,
         move_current_org_sensor,
         move_concat_sensor,
         sufficiency_sensor,
