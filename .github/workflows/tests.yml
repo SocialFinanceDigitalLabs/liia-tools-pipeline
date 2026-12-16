@@ -45,6 +45,7 @@ jobs:
         CLEAN_SCHEDULE: "* * * * *"
         REPORTS_SCHEDULE: "* * * * *"
         REGION_CONFIG: "test"
+        RETENTION_SCHEDULE: "* * * * *"
       run: |
         poetry run pytest
 
@@ -54,6 +55,7 @@ jobs:
         CLEAN_SCHEDULE: "* * * * *"
         REPORTS_SCHEDULE: "* * * * *"
         REGION_CONFIG: "test"
+        RETENTION_SCHEDULE: "* * * * *"
       run: |
         SKIP_E2E=True poetry run coverage run -m pytest
         poetry run coverage report
