@@ -328,6 +328,7 @@ def reports_schedule(context):
     default_status=DefaultScheduleStatus.RUNNING,
 )
 def retention_schedule(context):
+    #
     folder_location = env_config("INPUT_LOCATION")
     allowed_datasets = env_config("ALLOWED_DATASETS").split(",")
 
