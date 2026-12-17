@@ -485,8 +485,6 @@ def delete_old_files(
         uuid = file_locator.meta["uuid"]
 
         year = pl.discover_year(file_locator)
-        log.info(f"Checking file: {file_locator.name}")
-        log.info(f"Discovered year: {year}")
         if year is None:
             log.error(
                 f"Could not find a year in {file_locator.name}, skipping retention check"
@@ -498,7 +496,6 @@ def delete_old_files(
             check_year_within_range(year, max(output_config.retention_period.values()))
             is False
         ):
-            log.info(f"About to be removed: {file_locator.name}")
             input_location = env_config("INPUT_LOCATION", cast=str)
             incoming_file_path = relpath(
                 file_locator.name,
@@ -518,7 +515,7 @@ def delete_old_files(
                     log.error(f"Failed to remove: {file_locator.name}")
                     continue
 
-            log.info(f"Successfully removed: {file_locator.name}")
+                log.info(f"Successfully removed: {file_locator.name}")
 
             # Append the deleted file information to the retention report
             retention_report.append(
@@ -543,6 +540,7 @@ def delete_old_files(
         else f"{config.dataset}_{session_id}_retention_report.csv"
     )
 
+    # Open or create the logs folders where the retention report will be saved.
     destination_logs = shared_folder().makedirs("logs", recreate=True)
     incoming_logs = open_fs(config.la_folder).makedirs("logs", recreate=True)
     log_locations = [session_folder, destination_logs, incoming_logs]

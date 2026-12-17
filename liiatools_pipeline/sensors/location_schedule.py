@@ -131,12 +131,22 @@ def find_previous_matching_run_key(
     default_status=DefaultScheduleStatus.RUNNING,
 )
 def clean_schedule(context):
+    """
+    Monitor incoming files for each allowed dataset and Local Authority (LA).
+
+    Generate a run key based on the current file state and compare it with
+    the most recent matching run. Trigger the clean job when the keys differ,
+    indicating that the incoming folder contents have changed.
+    """
+
+    # Get the incoming folder location and datasets
     folder_location = env_config("INPUT_LOCATION")
     context.log.info(f"Opening folder location: {folder_location}")
 
     allowed_datasets = env_config("ALLOWED_DATASETS").split(",")
     context.log.info(f"Allowed datasets: {allowed_datasets}")
 
+    # Get recent clean runs, including successful, running and queued runs.
     run_records = context.instance.get_run_records(
         filters=RunsFilter(
             job_name=clean.name,
@@ -158,11 +168,13 @@ def clean_schedule(context):
         if run.dagster_run.tags.get("manual_trigger") != "true"
     ]
 
+    # Check each allowed dataset for incoming files.
     for dataset in allowed_datasets:
         context.log.info("Analysing folder contents")
         directory_contents = input_directory_walker(folder_location, context, dataset)
 
         for la_path, files in directory_contents.items():
+            # Extract the LA code from the folder path. Skip folders that do not contain a valid LA code.
             try:
                 la = check_la(la_path)
             except ValueError:
@@ -177,11 +189,13 @@ def clean_schedule(context):
                 f"{la_path.split('-')[-1]} folder"
             )
 
+            # Generate a hash representing the current state of the incoming files.
             state_hash = generate_run_key(
                 f"{folder_location}/{la_path}/{dataset}",
                 files,
             )
 
+            # Combine the LA, dataset and state hash to create a run key.
             partition_key = f"{la}_{dataset}"
             run_key = f"{partition_key}:{state_hash}"
 
@@ -212,6 +226,7 @@ def clean_schedule(context):
                 dataset=dataset,
             )
 
+            # Only do a clean run when the current run key is different from the previous matching run key.
             if previous_run_key != run_key:
                 context.log.info(
                     f"State change detected for "
@@ -328,14 +343,24 @@ def reports_schedule(context):
     default_status=DefaultScheduleStatus.RUNNING,
 )
 def retention_schedule(context):
+    """
+    Check incoming files for each allowed dataset and Local Authority (LA).
+
+    Generate a run request for each LA/dataset folder so the retention job
+    can identify and delete files outside the configured retention period.
+    """
+
+    # Get the incoming folder location and datasets
     folder_location = env_config("INPUT_LOCATION")
     allowed_datasets = env_config("ALLOWED_DATASETS").split(",")
 
+    # Check each allowed dataset for incoming files.
     for dataset in allowed_datasets:
         context.log.info("Analysing folder contents")
         directory_contents = input_directory_walker(folder_location, context, dataset)
 
         for la_path, files in directory_contents.items():
+            # Extract the LA code from the folder path. Skip folders that do not contain a valid LA code.
             try:
                 la = check_la(la_path)
             except ValueError:
@@ -345,14 +370,17 @@ def retention_schedule(context):
                 )
                 continue
 
+            # Generate a hash representing the current state of the incoming files.
             state_hash = generate_run_key(
                 f"{folder_location}/{la_path}/{dataset}",
                 files,
             )
 
+            # Combine the LA, dataset and state hash to create a run key.
             partition_key = f"{la}_{dataset}"
             run_key = f"{partition_key}:{state_hash}"
 
+            # Build the configuration needed by the retention job's ops.
             clean_config = CleanConfig(
                 dataset_folder=f"{folder_location}/{la_path}/{dataset}",
                 la_folder=f"{folder_location}/{la_path}",
@@ -360,6 +388,8 @@ def retention_schedule(context):
                 dataset=dataset,
             )
             context.log.info(f"Retention dataset folder: {clean_config.dataset_folder}")
+
+            # Run a retention job for this LA/dataset using its current folder state and configuration.
             yield RunRequest(
                 run_key=run_key,
                 tags={"dataset": dataset, "la": la},
