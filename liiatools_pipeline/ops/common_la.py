@@ -490,7 +490,7 @@ def delete_old_files(
                 f"Could not find a year in {file_locator.name}, skipping retention check"
             )
             continue
-        log.info(f"Retention threshold: {max(output_config.retention_period.values())}")
+
         # Check if the file's year is outside the retention period
         if (
             check_year_within_range(year, max(output_config.retention_period.values()))
