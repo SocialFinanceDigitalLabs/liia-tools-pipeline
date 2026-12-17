@@ -1,8 +1,9 @@
-from os.path import basename
+from os.path import basename, relpath
 from typing import List, Tuple
 
 import fs.errors
 from dagster import In, Out, get_dagster_logger, op
+from decouple import config as env_config
 from fs import open_fs
 from fs.base import FS
 
@@ -449,3 +450,105 @@ def create_concatenated_view(current: DataframeArchive, config: CleanConfig):
         if concat_data:
             log.info("Exporting concatenated data")
             concat_data.export(concat_folder, f"{la_code}_{config.dataset}_", "csv")
+
+
+@op(
+    ins={
+        "session_folder": In(FS),
+        "incoming_files": In(List[FileLocator]),
+        "session_id": In(str),
+    },
+)
+def delete_old_files(
+    session_folder: FS,
+    session_id: str,
+    incoming_files: List[FileLocator],
+    config: CleanConfig,
+):
+    """
+    Delete incoming files outside the configured retention period and generate
+    a CSV report of successfully deleted files.
+
+    Files without a detectable year are logged and skipped. Files within the
+    retention period are left unchanged.
+
+    Args:
+        session_folder: Filesystem location for the current session.
+        session_id: Unique identifier for the current session.
+        incoming_files: List of incoming files to check against retention rules.
+        config: Configuration containing the LA, dataset and folder locations.
+    """
+    output_config = pipeline_config(config)
+    retention_report = ErrorContainer()
+
+    for file_locator in incoming_files:
+        uuid = file_locator.meta["uuid"]
+
+        year = pl.discover_year(file_locator)
+        if year is None:
+            log.error(
+                f"Could not find a year in {file_locator.name}, skipping retention check"
+            )
+            continue
+
+        # Check if the file's year is outside the retention period
+        if (
+            check_year_within_range(year, max(output_config.retention_period.values()))
+            is False
+        ):
+            input_location = env_config("INPUT_LOCATION", cast=str)
+            incoming_file_path = relpath(
+                file_locator.name,
+                input_location,
+            )
+
+            # Remove the file from the incoming folder
+            with open_fs(input_location) as incoming_folder:
+                pl.remove_files(
+                    r".*\.(csv|xlsx|xml)$",
+                    [incoming_file_path],
+                    incoming_folder,
+                )
+
+                # Check if the file still exists after attempting removal
+                if incoming_folder.exists(incoming_file_path):
+                    log.error(f"Failed to remove: {file_locator.name}")
+                    continue
+
+                log.info(f"Successfully removed: {file_locator.name}")
+
+            # Append the deleted file information to the retention report
+            retention_report.append(
+                dict(
+                    type="RetentionPeriod",
+                    message="This file is deleted due to retention policy.",
+                    filename=file_locator.name,
+                    uuid=uuid,
+                )
+            )
+            continue
+
+    if len(retention_report) == 0:
+        log.info("No files deleted due to retention policy. Skipping report creation.")
+        return
+
+    retention_report.set_property("session_id", session_id)
+
+    retention_report_name = (
+        f"{config.input_la_code}_{config.dataset}_{session_id}_retention_report.csv"
+        if config.input_la_code is not None
+        else f"{config.dataset}_{session_id}_retention_report.csv"
+    )
+
+    # Open or create the logs folders where the retention report will be saved.
+    destination_logs = shared_folder().makedirs("logs", recreate=True)
+    incoming_logs = open_fs(config.la_folder).makedirs("logs", recreate=True)
+    log_locations = [session_folder, destination_logs, incoming_logs]
+
+    for location in log_locations:
+        with location.open(retention_report_name, "w") as FILE:
+            retention_report.to_dataframe().to_csv(FILE, index=False)
+
+    log.info(
+        f"Retention report for {config.input_la_code} written for {config.dataset}"
+    )

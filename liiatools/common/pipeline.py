@@ -15,7 +15,14 @@ from fs.base import FS
 from fs.info import Info
 from fs.move import copy_file
 
-from liiatools.common.checks import check_la, check_month, check_year, check_term, check_school_type, check_identifier
+from liiatools.common.checks import (
+    check_identifier,
+    check_la,
+    check_month,
+    check_school_type,
+    check_term,
+    check_year,
+)
 from liiatools.common.constants import ProcessNames, SessionNames
 
 from .data import FileLocator
@@ -130,13 +137,11 @@ def move_files_for_sharing(
                     dest_path = file_path.split("/")[-1]
                     copy_file(source_fs, file_path, destination_fs, dest_path)
                 else:
-                    table_id = re.search(
-                        r"([a-zA-Z0-9_]+?)\.", file_path
-                    )
+                    table_id = re.search(r"([a-zA-Z0-9_]+?)\.", file_path)
                     if table_id:
                         full_match = table_id.group(1)
                         parts = full_match.split("_")
-                        
+
                         # Try matching from right to left, progressively building longer strings
                         matched = False
                         for i in range(len(parts) - 1, -1, -1):
@@ -144,7 +149,7 @@ def move_files_for_sharing(
                             if candidate in required_table_id:
                                 matched = True
                                 break
-                        
+
                         if matched:
                             dest_path = file_path.split("/")[-1]
                             copy_file(source_fs, file_path, destination_fs, dest_path)
@@ -160,12 +165,15 @@ def move_error_report(
     source_fs: FS, destination_fs: FS, continue_on_error: bool = False
 ):
     """
-    Move the error report from a source filesystem to a destination filesystem
+    Move the error report and retention report from a source filesystem to a destination filesystem
     """
     source_file_list = source_fs.walk.info(namespaces=["details"])
 
     for file_path, file_info in source_file_list:
-        if file_info.is_file and file_path.endswith("_error_report.csv"):
+        if file_info.is_file and (
+            file_path.endswith("_error_report.csv")
+            or file_path.endswith("_retention_report.csv")
+        ):
             try:
                 dest_path = file_path.split("/")[-1]
                 copy_file(source_fs, file_path, destination_fs, dest_path)
@@ -299,6 +307,7 @@ def discover_school_type(file_locator: FileLocator) -> str:
         return check_school_type(file_name)
     except ValueError:
         return None
+
 
 def discover_identifier(file_locator: FileLocator) -> str:
     """
