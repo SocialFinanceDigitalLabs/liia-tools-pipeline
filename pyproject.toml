@@ -38,7 +38,7 @@ dagster-postgres = "^0.28.18"
 alembic = "^1.13.1"
 python-dateutil = "^2.9.0.post0"
 chardet = "^5.2.0"
-liia-tools-pipeline-config = {git = "https://github.com/SocialFinanceDigitalLabs/liia-tools-pipeline-config.git", rev = "8e2f22ba22219a7b4b00d4880066fa5480706f3c"}
+liia-tools-pipeline-config = {git = "https://github.com/SocialFinanceDigitalLabs/liia-tools-pipeline-config.git", rev = "33ff6d22f7bbe3c9e5044010cf1e2f8b0fa6f61f"}
 pre-commit = "^4.2.0"
 pyarrow = ">=21,<24"
 psycopg2-binary = "^2.9.11"
