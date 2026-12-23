@@ -1307,8 +1307,8 @@ develop = false
 [package.source]
 type = "git"
 url = "https://github.com/SocialFinanceDigitalLabs/liia-tools-pipeline-config.git"
-reference = "a77a4d35799b9f6bc636eea97889d9eb1a23ce99"
-resolved_reference = "a77a4d35799b9f6bc636eea97889d9eb1a23ce99"
+reference = "21e09817e8c9d87902b379322d72954eff9ba6b3"
+resolved_reference = "21e09817e8c9d87902b379322d72954eff9ba6b3"
 
 [[package]]
 name = "lxml"
@@ -4230,4 +4230,4 @@ s3 = ["fs-s3fs"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.13, <3.14"
-content-hash = "bf53abedb746709af619f90a11d538b9eb52db9ddb8f148fea1ba6aa8e14d4f7"
+content-hash = "b498bf24361ec50a28507d7f5bd4d963b4c753c8abe8759009bab2b55ea8e07f"
